@@ -41,6 +41,36 @@
       return { name: r["Voce"], misura: r["Misura"], v: R.num(r["Quota russa 2025 (%)"]), cmp: c === "" ? null : R.num(c),
         ref: r["Riferimento del confronto"], det: r["Dettaglio"] };
     });
+
+    // icone animate (riquadro 40 x 40)
+    var ICONS = [
+      function (g) {   // gas: fiamma
+        g.append("path").attr("class", "n-flame").attr("d", "M20,3 C26,11 32,16 32,25 C32,32 27,37 20,37 C13,37 8,32 8,25 C8,19 12,15 14,11 C16,15 17,16 19,16 C19,12 18,8 20,3 Z").style("fill", "var(--grey-2)");
+        g.append("path").attr("class", "n-flame").attr("d", "M20,19 C24,24 27,26 27,30 C27,34 24,36 20,36 C16,36 13,34 13,30 C13,27 17,25 20,19 Z").style("fill", "var(--grey-5)").style("animation-delay", "-0.5s");
+      },
+      function (g) {   // uranio naturale: roccia che brilla
+        g.append("circle").attr("class", "n-halo").attr("cx", 20).attr("cy", 24).attr("r", 17).style("fill", "var(--blue-2)").style("opacity", 0.2);
+        g.append("path").attr("d", "M6,31 L11,17 L20,10 L30,14 L35,26 L29,35 L12,35 Z").style("fill", "var(--grey-3)");
+        g.append("path").attr("d", "M11,17 L20,22 L30,14 M20,22 L22,35 M20,22 L6,31").style("fill", "none").style("stroke", "var(--grey-1)").style("stroke-width", 1).style("opacity", 0.6);
+        g.append("circle").attr("cx", 26).attr("cy", 24).attr("r", 2.2).style("fill", "var(--blue-3)");
+        g.append("circle").attr("cx", 15).attr("cy", 27).attr("r", 1.6).style("fill", "var(--blue-3)");
+      },
+      function (g) {   // conversione: fusto con vapori
+        g.append("rect").attr("x", 9).attr("y", 12).attr("width", 22).attr("height", 24).attr("rx", 3).style("fill", "var(--grey-3)");
+        g.append("path").attr("d", "M9,19 H31 M9,29 H31").style("stroke", "var(--grey-1)").style("stroke-width", 1.2).style("opacity", 0.55);
+        g.append("ellipse").attr("cx", 20).attr("cy", 12).attr("rx", 11).attr("ry", 3).style("fill", "var(--grey-4)");
+        [[16, 0], [24, 1.4]].forEach(function (b) {
+          g.append("circle").attr("class", "n-steam").attr("cx", b[0]).attr("cy", 9).attr("r", 2.6).style("fill", "var(--ink-2)").style("--rise", "-9px").style("animation-delay", b[1] + "s");
+        });
+      },
+      function (g) {   // arricchimento: centrifuga che gira
+        g.append("rect").attr("x", 6).attr("y", 5).attr("width", 28).attr("height", 30).attr("rx", 6).style("fill", "var(--grey-5)").style("stroke", "var(--grey-3)").style("stroke-width", 1.2);
+        var sp = g.append("g").attr("class", "n-spin");
+        sp.append("circle").attr("cx", 20).attr("cy", 20).attr("r", 9.5).style("fill", "none").style("stroke", "var(--grey-2)").style("stroke-width", 1.2);
+        sp.append("path").attr("d", "M20,10.5 V29.5 M10.5,20 H29.5").style("stroke", "var(--grey-2)").style("stroke-width", 2.2).style("stroke-linecap", "round");
+        g.append("circle").attr("cx", 20).attr("cy", 20).attr("r", 2.4).style("fill", "var(--blue-2)");
+      }
+    ];
     var host = document.getElementById("tubi");
     var tip = R.tooltip(host);
     R.dismissOutside(host, function () { tip.hide(); d3.selectAll(".pipe").classed("is-dimmed", false); });
@@ -60,11 +90,12 @@
       var groups = svg.selectAll("g.pipe").data(rows).join("g").attr("class", "pipe mark");
       groups.each(function (d, i) {
         var g = d3.select(this).attr("transform", "translate(0," + y + ")");
-        g.append("text").attr("y", 14).style("font-size", "15px").style("font-weight", 700).style("fill", "var(--ink)").text(d.name);
-        var m = g.append("text").attr("x", 0).attr("y", 33).style("font-size", "12.5px").style("fill", "var(--ink-2)").text(d.misura);
-        R.wrap(m, W, 1.3);
+        ICONS[i](g.append("g").attr("transform", "translate(0,-2)"));
+        g.append("text").attr("x", 52).attr("y", 14).style("font-size", "15px").style("font-weight", 700).style("fill", "var(--ink)").text(d.name);
+        var m = g.append("text").attr("x", 52).attr("y", 33).style("font-size", "12.5px").style("fill", "var(--ink-2)").text(d.misura);
+        R.wrap(m, W - 52, 1.3);
         var lines = Math.max(1, m.selectAll("tspan").size());
-        var py = 33 + (lines - 1) * 16 + 12;
+        var py = 33 + (lines - 1) * 16 + 16;
         var fw = Math.max(ph, W * d.v / 100);
         g.append("rect").attr("y", py).attr("width", W).attr("height", ph).attr("rx", ph / 2).style("fill", "var(--grey-5)");
         var cid = "cp" + i;
