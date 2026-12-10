@@ -16,7 +16,7 @@
 <main class="radar">
   <header>
     <h1 class="r-title">In Francia quasi sette lampadine su dieci si accendono con il nucleare, in Germania nessuna</h1>
-    <p class="r-sub">Ogni punto è l'1% dell'elettricità prodotta nel 2025. Scegli un Paese</p>
+    <p class="r-sub">Ogni lampadina è l'1% dell'elettricità prodotta nel 2025. Scegli un Paese</p>
   </header>
 
   <div class="n-pills" id="pills" role="group" aria-label="Paese"></div>
@@ -67,16 +67,18 @@
     }
 
     var host = document.getElementById("griglia");
-    var dots, halos, W0 = 0, cell = 0;
+    var dots, halos, bases, fils, W0 = 0, cell = 0;
     var numEl = d3.select("#num");
     function setNum(v, red) {
       numEl.style("color", red ? "var(--red)" : null).html(fmt(v, 0) + "<small>su 100</small>");
     }
     function paint(animate) {
       var n = nOn(state.code), isDE = state.code === "DE";
-      dots.interrupt(); halos.interrupt();
+      dots.interrupt(); halos.interrupt(); bases.interrupt(); fils.interrupt();
       var t = function (s) { return animate && !R.reduced ? s.transition().duration(380).delay(function (d, i) { return i * 7; }) : s; };
       t(dots).style("fill", function (d, i) { return i < n ? "var(--blue-2)" : "var(--grey-5)"; });
+      t(bases).style("fill", function (d, i) { return i < n ? "var(--grey-2)" : "var(--grey-4)"; });
+      t(fils).style("opacity", function (d, i) { return i < n ? 0.65 : 0; });
       halos.attr("class", function (d, i) { return i < n ? "n-halo" : ""; })
         .style("animation-delay", function (d, i) { return ((i * 0.37) % 3) + "s"; });
       t(halos).style("opacity", function (d, i) { return i < n ? 0.2 : 0; });
@@ -99,14 +101,21 @@
       var size = cell * 10;
       d3.select(host).select("svg").remove();
       var svg = d3.select(host).append("svg").attr("width", size).attr("height", size).attr("role", "img")
-        .attr("aria-label", "Cento punti, ciascuno è l'1% dell'elettricità prodotta; quelli accesi arrivano dal nucleare.");
+        .attr("aria-label", "Cento lampadine, ciascuna è l'1% dell'elettricità prodotta; quelle accese arrivano dal nucleare.");
       var idx = d3.range(100);
+      var bh = cell * 0.9, bw = bh * 0.66;
+      var GLASS = "M0.5,0 C0.8,0 0.97,0.2 0.97,0.42 C0.97,0.6 0.84,0.7 0.74,0.8 L0.74,0.86 L0.26,0.86 L0.26,0.8 C0.16,0.7 0.03,0.6 0.03,0.42 C0.03,0.2 0.2,0 0.5,0 Z";
+      function bx(d) { return (d % 10) * cell + (cell - bw) / 2; }
+      function by(d) { return Math.floor(d / 10) * cell + (cell - bh) / 2; }
       halos = svg.append("g").selectAll("circle").data(idx).join("circle")
-        .attr("cx", function (d) { return (d % 10) * cell + cell / 2; }).attr("cy", function (d) { return Math.floor(d / 10) * cell + cell / 2; })
-        .attr("r", cell * 0.5).style("fill", "var(--blue-2)").style("opacity", 0);
-      dots = svg.append("g").selectAll("circle").data(idx).join("circle")
-        .attr("cx", function (d) { return (d % 10) * cell + cell / 2; }).attr("cy", function (d) { return Math.floor(d / 10) * cell + cell / 2; })
-        .attr("r", cell * 0.31).style("fill", "var(--grey-5)");
+        .attr("cx", function (d) { return bx(d) + bw / 2; }).attr("cy", function (d) { return by(d) + bh * 0.42; })
+        .attr("r", cell * 0.52).style("fill", "var(--blue-2)").style("opacity", 0);
+      var bulbs = svg.append("g").selectAll("g").data(idx).join("g")
+        .attr("transform", function (d) { return "translate(" + bx(d) + "," + by(d) + ") scale(" + bw + "," + bh + ")"; });
+      dots = bulbs.append("path").attr("d", GLASS).style("fill", "var(--grey-5)");
+      bases = bulbs.append("rect").attr("x", 0.3).attr("y", 0.89).attr("width", 0.4).attr("height", 0.11).attr("rx", 0.04).style("fill", "var(--grey-4)");
+      fils = bulbs.append("path").attr("d", "M0.36,0.72 L0.4,0.46 L0.5,0.62 L0.6,0.46 L0.64,0.72")
+        .style("fill", "none").style("stroke", "#fff").style("stroke-width", 1.1).attr("vector-effect", "non-scaling-stroke").style("opacity", 0);
       if (phase === "pre") { numEl.attr("data-v", 0); setNum(0, false); d3.select("#readout").html(readout(state.code)); return; }
       paint(phase === "play");
     });
