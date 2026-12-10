@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
 <link rel="stylesheet" href="../assets/radar.css">
-<link rel="stylesheet" href="../assets/nucleare.css">
+<link rel="stylesheet" href="../assets/nucleare.css?v=4">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="../assets/radar.js"></script>
 </head>
@@ -65,9 +65,11 @@
       },
       function (g) {   // arricchimento: centrifuga che gira
         g.append("rect").attr("x", 6).attr("y", 5).attr("width", 28).attr("height", 30).attr("rx", 6).style("fill", "var(--grey-5)").style("stroke", "var(--grey-3)").style("stroke-width", 1.2);
-        var sp = g.append("g").attr("class", "n-spin");
+        var sp = g.append("g");
         sp.append("circle").attr("cx", 20).attr("cy", 20).attr("r", 9.5).style("fill", "none").style("stroke", "var(--grey-2)").style("stroke-width", 1.2);
         sp.append("path").attr("d", "M20,10.5 V29.5 M10.5,20 H29.5").style("stroke", "var(--grey-2)").style("stroke-width", 2.2).style("stroke-linecap", "round");
+        if (!R.reduced) sp.append("animateTransform").attr("attributeName", "transform").attr("type", "rotate")
+          .attr("from", "0 20 20").attr("to", "360 20 20").attr("dur", "2s").attr("repeatCount", "indefinite");
         g.append("circle").attr("cx", 20).attr("cy", 20).attr("r", 2.4).style("fill", "var(--blue-2)");
       }
     ];

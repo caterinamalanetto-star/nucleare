@@ -10,7 +10,7 @@
 
   function tower(parent, o) {
     var w = o.w || 24, h = w * 1.1;
-    var g = parent.append("g").attr("class", "n-tower" + (o.cls ? " " + o.cls : ""))
+    var g = parent.append("g").attr("class", "n-tower" + (o.dashed ? " n-ghost" : "") + (o.cls ? " " + o.cls : ""))
       .attr("transform", "translate(" + (o.x - w / 2) + "," + (o.y - h) + ")");
     var p = g.append("path").attr("d", scaled(TOWER, w, h));
     if (o.dashed) {

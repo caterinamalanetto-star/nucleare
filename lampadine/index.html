@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
 <link rel="stylesheet" href="../assets/radar.css">
-<link rel="stylesheet" href="../assets/nucleare.css">
+<link rel="stylesheet" href="../assets/nucleare.css?v=4">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="../assets/radar.js"></script>
 </head>
@@ -79,6 +79,8 @@
       t(dots).style("fill", function (d, i) { return i < n ? "var(--blue-2)" : "var(--grey-5)"; });
       t(bases).style("fill", function (d, i) { return i < n ? "var(--grey-2)" : "var(--grey-4)"; });
       t(fils).style("opacity", function (d, i) { return i < n ? 0.65 : 0; });
+      fils.attr("class", function (d, i) { return i < n ? "n-flick" : null; }).style("animation-delay", function (d, i) { return ((i * 0.29) % 2) + "s"; });
+      dots.attr("class", function (d, i) { return i < n ? "n-bulb" : null; }).style("animation-delay", function (d, i) { return ((i * 0.43) % 3) + "s"; });
       halos.attr("class", function (d, i) { return i < n ? "n-halo" : ""; })
         .style("animation-delay", function (d, i) { return ((i * 0.37) % 3) + "s"; });
       t(halos).style("opacity", function (d, i) { return i < n ? 0.2 : 0; });

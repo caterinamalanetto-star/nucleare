@@ -51,9 +51,9 @@
 /* gru del cantiere */
 .n-crane-load { animation: n-bob 2.6s ease-in-out infinite; transform-origin: 50% 0; }
 @keyframes n-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
-.n-paused .n-crane-load { animation-play-state: paused; }
+.n-paused .n-crane-load { animation-duration: 7s; }
 .n-crane svg { transition: opacity 300ms ease; }
-.n-paused svg { opacity: 0.5; }
+.n-paused svg { opacity: 0.7; }
 
 /* sedie legenda */
 .n-leg { display: inline-flex; align-items: center; gap: 6px; }
@@ -77,3 +77,14 @@
 .n-spin { transform-box: fill-box; transform-origin: center; animation: n-spin 2.2s linear infinite; }
 @keyframes n-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .n-flame, .n-spin { animation: none; } }
+
+/* torri fantasma: respirano */
+.n-ghost { animation: n-ghost 2.6s ease-in-out infinite; }
+@keyframes n-ghost { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+.is-dimmed .n-ghost, .is-dimmed.n-ghost { animation: none; }
+/* lampadine accese: il bulbo pulsa e il filamento tremola */
+.n-bulb { transform-box: fill-box; transform-origin: 50% 80%; animation: n-bulb 2.8s ease-in-out infinite; }
+@keyframes n-bulb { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+.n-flick { animation: n-flick 1.7s ease-in-out infinite; }
+@keyframes n-flick { 0%, 100% { opacity: 0.35; } 45% { opacity: 0.95; } 60% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .n-ghost, .n-bulb, .n-flick { animation: none; } }
