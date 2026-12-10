@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Russia nella filiera del nucleare europeo – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<link rel="stylesheet" href="../assets/nucleare.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Gas russo al 12%, ma nella filiera del nucleare Mosca pesa dal 16 al 24%</h1>
+    <p class="r-sub">Quota della Russia nelle forniture all'Ue, 2025. Il segno verticale indica il valore di confronto</p>
+  </header>
+
+  <div class="r-key" id="key" style="margin:14px 0 0">
+    <span><i class="sw" style="background:var(--red)"></i>Quota della Russia</span>
+    <span><i class="sw" style="background:var(--grey-5)"></i>Altri fornitori</span>
+  </div>
+
+  <figure class="r-chart" id="tubi" style="margin-top:14px"></figure>
+
+  <footer class="r-foot">
+    <span>Fonte: Commissione europea (REPowerEU); Euratom Supply Agency, rapporto annuale 2025</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  R.loadCSV("../data/filiera-russa.csv").then(function (data) {
+    var rows = data.map(function (r) {
+      var c = r["Valore di confronto (%)"];
+      return { name: r["Voce"], misura: r["Misura"], v: R.num(r["Quota russa 2025 (%)"]), cmp: c === "" ? null : R.num(c),
+        ref: r["Riferimento del confronto"], det: r["Dettaglio"] };
+    });
+    var host = document.getElementById("tubi");
+    var tip = R.tooltip(host);
+    R.dismissOutside(host, function () { tip.hide(); d3.selectAll(".pipe").classed("is-dimmed", false); });
+
+    R.responsive(host, function (W, phase) {
+      var narrow = R.isNarrow(W);
+      var ph = narrow ? 20 : 24;
+      d3.select(host).select("svg").remove();
+      var svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("height", 600).attr("role", "img")
+        .attr("aria-label", "Quota della Russia nelle forniture all'Ue: " + rows.map(function (d) { return d.name + " " + fmt(d.v, 1) + "%"; }).join("; ") + ".");
+      svg.append("title").text("Quota della Russia nelle forniture energetiche e nucleari dell'Ue");
+      var defs = svg.append("defs");
+      defs.append("pattern").attr("id", "strisce").attr("width", 10).attr("height", 10).attr("patternUnits", "userSpaceOnUse")
+        .attr("patternTransform", "rotate(-45)").append("rect").attr("width", 5).attr("height", 10).style("fill", "#fff").style("opacity", 0.28);
+
+      var y = 0, fills = [];
+      var groups = svg.selectAll("g.pipe").data(rows).join("g").attr("class", "pipe mark");
+      groups.each(function (d, i) {
+        var g = d3.select(this).attr("transform", "translate(0," + y + ")");
+        g.append("text").attr("y", 14).style("font-size", "15px").style("font-weight", 700).style("fill", "var(--ink)").text(d.name);
+        var m = g.append("text").attr("x", 0).attr("y", 33).style("font-size", "12.5px").style("fill", "var(--ink-2)").text(d.misura);
+        R.wrap(m, W, 1.3);
+        var lines = Math.max(1, m.selectAll("tspan").size());
+        var py = 33 + (lines - 1) * 16 + 12;
+        var fw = Math.max(ph, W * d.v / 100);
+        g.append("rect").attr("y", py).attr("width", W).attr("height", ph).attr("rx", ph / 2).style("fill", "var(--grey-5)");
+        var cid = "cp" + i;
+        var cp = defs.append("clipPath").attr("id", cid).append("rect").attr("y", py).attr("height", ph).attr("rx", ph / 2).attr("width", fw);
+        var fg = g.append("g").attr("clip-path", "url(#" + cid + ")");
+        var fr = fg.append("rect").attr("y", py).attr("height", ph).attr("width", fw).style("fill", "var(--red)");
+        var fl = fg.append("rect").attr("class", "n-flow").attr("x", -20).attr("y", py).attr("height", ph).attr("width", fw + 40).style("fill", "url(#strisce)");
+        var vx = Math.max(fw, d.cmp != null ? W * d.cmp / 100 : 0) + 10, inside = vx + 44 > W;
+        var vt = g.append("text").attr("x", inside ? fw - 12 : vx).attr("y", py + ph / 2 + 5.5).attr("text-anchor", inside ? "end" : "start")
+          .style("font-size", "16px").style("font-weight", 700).style("fill", inside ? "#fff" : "var(--ink)").text(fmt(d.v, 0) + "%");
+        var tk = null, tl = null;
+        if (d.cmp != null) {
+          var tx = W * d.cmp / 100;
+          tk = g.append("line").attr("x1", tx).attr("x2", tx).attr("y1", py - 5).attr("y2", py + ph + 5).style("stroke", "var(--ink)").style("stroke-width", 2);
+          var lab = d.ref === "2024" ? "2024: " + fmt(d.cmp, 1) + "%" : fmt(d.cmp, 0) + "% " + d.ref;
+          var anchor = tx < 70 ? "start" : (tx > W - 90 ? "end" : "middle");
+          tl = g.append("text").attr("x", tx).attr("y", py + ph + 20).attr("text-anchor", anchor)
+            .style("font-size", "12px").style("fill", "var(--ink-2)").text(lab);
+        }
+        g.append("rect").attr("class", "hit").attr("y", -2).attr("width", W).attr("height", py + ph + 28);
+        fills.push({ cp: cp, fr: fr, fl: fl, vt: vt, fw: fw, tk: tk, tl: tl });
+        y += py + ph + (d.cmp != null ? 28 : 12) + 22;
+      });
+      svg.attr("height", y - 8);
+
+      fills.forEach(function (f, i) {
+        if (phase === "static") return;
+        [f.cp, f.fr].forEach(function (e) { e.attr("width", f.fw); });
+        if (phase === "pre") { f.cp.attr("width", 0); f.fr.attr("width", 0); f.fl.style("opacity", 0); f.vt.style("opacity", 0); [f.tk, f.tl].forEach(function (e) { if (e) e.style("opacity", 0); }); }
+        if (phase === "play") {
+          f.cp.attr("width", 0); f.fr.attr("width", 0); f.fl.style("opacity", 0); f.vt.style("opacity", 0); [f.tk, f.tl].forEach(function (e) { if (e) e.style("opacity", 0); });
+          [f.cp, f.fr].forEach(function (e) { e.transition().delay(i * 160).duration(R.DUR || 1).ease(R.EASE).attr("width", f.fw); });
+          f.fl.transition().delay(i * 160 + 500).duration(300).style("opacity", 1);
+          f.vt.transition().delay(i * 160 + 400).duration(300).style("opacity", 1);
+          [f.tk, f.tl].forEach(function (e) { if (e) e.transition().delay(i * 160 + 600).duration(300).style("opacity", 1); });
+        }
+      });
+
+      function show(e, d) {
+        var p = d3.pointer(e, host);
+        groups.classed("is-dimmed", function (x) { return x !== d; });
+        tip.show(R.tipHTML({
+          title: d.name, value: fmt(d.v, 2) + "%", unit: "russo",
+          rows: d.cmp != null ? [[d.ref === "2024" ? "Nel 2024" : d.ref.charAt(0).toUpperCase() + d.ref.slice(1), fmt(d.cmp, 2) + "%"]] : [],
+          note: d.det
+        }), p[0], p[1]);
+      }
+      groups.on("pointerenter", show).on("pointermove", show)
+        .on("pointerleave", function (e) { if (e.pointerType === "mouse") { tip.hide(); groups.classed("is-dimmed", false); } })
+        .on("pointerdown", function (e, d) { if (e.pointerType !== "mouse") show(e, d); });
+    });
+  }).catch(function (e) { R.fail(document.getElementById("tubi"), e); });
+})();
+</script>
+</body>
+</html>

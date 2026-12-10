@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cosa costa ritardare i cantieri – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<link rel="stylesheet" href="../assets/nucleare.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<style>@media (max-width:560px){ #blocco{flex-direction:row;align-items:center;gap:12px} #blocco .n-crane{flex-basis:84px !important} #blocco .n-crane svg{width:84px;height:84px} }</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Cinque anni di ritardo nei cantieri: oltre 45 miliardi in più e quasi 9 gigawatt in meno</h1>
+    <p class="r-sub">Scenario della Commissione europea per i nuovi reattori nell'Ue fino al 2050. Passa da uno scenario all'altro</p>
+  </header>
+
+  <div class="n-pills" id="pills" role="group" aria-label="Scenario">
+    <button class="n-pill" type="button" data-s="0" aria-pressed="true">Cantieri nei tempi</button>
+    <button class="n-pill n-pill--red" type="button" data-s="1" aria-pressed="false">Cinque anni di ritardo</button>
+  </div>
+
+  <figure class="r-chart" id="barre" style="margin-top:22px"></figure>
+  <div class="n-key2" id="key"></div>
+
+  <div class="n-split" style="margin-top:16px" id="blocco">
+    <p class="n-readout n-side" id="readout" style="margin:0" aria-live="polite"></p>
+    <figure class="n-crane" style="margin:0;flex:0 0 104px" aria-hidden="true">
+      <svg viewBox="0 0 120 120" width="104" height="104">
+        <line x1="8" y1="113" x2="112" y2="113" style="stroke:var(--ink-2);stroke-width:1.5"/>
+        <rect x="52" y="18" width="6" height="95" style="fill:var(--ink)" opacity="0.85"/>
+        <path d="M52,113 L58,98 L52,83 L58,68 L52,53 L58,38 L52,23" style="fill:none;stroke:var(--ink);stroke-width:1"/>
+        <g class="n-crane-load">
+          <line x1="24" y1="12" x2="24" y2="46" style="stroke:var(--ink);stroke-width:1.2"/>
+          <path d="M15,62 L15,54 C15,47 20,46 24,46 C28,46 33,47 33,54 L33,62 Z" style="fill:var(--blue-2)"/>
+        </g>
+        <line x1="6" y1="18" x2="110" y2="18" style="stroke:var(--ink);stroke-width:3"/>
+        <path d="M55,4 L8,18 M55,4 L96,18" style="fill:none;stroke:var(--ink);stroke-width:1"/>
+        <rect x="88" y="19" width="16" height="11" style="fill:var(--ink)"/>
+        <rect x="44" y="20" width="8" height="9" rx="1" style="fill:var(--ink)"/>
+        <path d="M20,113 L20,100 C20,92 28,89 34,89 C40,89 48,92 48,100 L48,113 Z" style="fill:var(--grey-3)"/>
+      </svg>
+    </figure>
+  </div>
+
+  <footer class="r-foot">
+    <span>Fonte: Commissione europea, Programma nucleare indicativo (Pinc), COM(2026) 120</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  var state = 0;
+  R.loadCSV("../data/ritardo.csv").then(function (data) {
+    var g = {};
+    data.forEach(function (r) { g[r["Grandezza"]] = { base: R.num(r["Scenario di base"]), delta: r["Variazione con cinque anni di ritardo"] === "" ? 0 : R.num(r["Variazione con cinque anni di ritardo"]) }; });
+    var cap = g["Capacità nucleare installata nel 2050"], inv = g["Investimenti necessari fino al 2050 (valore attuale)"];
+    var nuovi = g["di cui nuovi reattori di grande taglia"], est = g["di cui estensione della vita dei reattori esistenti"];
+    var capLoss = Math.abs(cap.delta), invExtra = inv.delta;
+
+    d3.select("#key").html(
+      '<span><i class="sw" style="background:var(--blue-2)"></i>Nuovi reattori</span>' +
+      '<span><i class="sw" style="background:var(--blue-4)"></i>Proroga dei reattori esistenti</span>' +
+      '<span><i class="sw sw--hatch" style="border:1px solid var(--red)"></i>Effetto del ritardo</span>');
+
+    var TXT = [
+      "Se i cantieri rispettano i tempi, la capacità nucleare dell'Ue passa da 98 a " + fmt(cap.base, 0) + " gigawatt nel 2050, con investimenti per " + fmt(inv.base, 0) + " miliardi di euro in valore attuale.",
+      "Con cinque anni di ritardo sui nuovi reattori la capacità del 2050 scende di quasi " + fmt(capLoss, 0) + " gigawatt e gli investimenti necessari aumentano di oltre " + fmt(invExtra, 0) + " miliardi: si spende di più per avere meno capacità."
+    ];
+
+    var pills = d3.selectAll("#pills .n-pill");
+    var api = null;
+    pills.on("click", function () { state = +this.getAttribute("data-s"); if (api) api(true); else sync(); });
+    function sync() {
+      pills.attr("aria-pressed", function () { return +this.getAttribute("data-s") === state; });
+      d3.select("#readout").text(TXT[state]);
+      d3.select("#blocco").classed("n-paused", state === 1);
+      R.scheduleHeight();
+    }
+
+    var host = document.getElementById("barre");
+    R.responsive(host, function (W, phase) {
+      var narrow = R.isNarrow(W);
+      var usable = W - (narrow ? 82 : 100), bh = narrow ? 28 : 34;
+      var xc = d3.scaleLinear([0, 120], [0, usable]), xi = d3.scaleLinear([0, 300], [0, usable]);
+      var H = 2 * (bh + 62) - 6;
+      d3.select(host).select("svg").remove();
+      var svg = d3.select(host).append("svg").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Scenario Pinc: capacità nucleare nel 2050 " + fmt(cap.base, 0) + " gigawatt e investimenti " + fmt(inv.base, 0) + " miliardi di euro; con cinque anni di ritardo " + fmt(capLoss, 0) + " gigawatt in meno e " + fmt(invExtra, 0) + " miliardi in più.");
+      svg.append("title").text("Effetto di un ritardo di cinque anni sui cantieri nucleari europei");
+      var defs = svg.append("defs");
+      var pat = defs.append("pattern").attr("id", "tratti").attr("width", 7).attr("height", 7).attr("patternUnits", "userSpaceOnUse").attr("patternTransform", "rotate(45)");
+      pat.append("rect").attr("width", 7).attr("height", 7).style("fill", "var(--bg)");
+      pat.append("rect").attr("width", 3.5).attr("height", 7).style("fill", "var(--red)");
+
+      function title(y, t, sub) {
+        svg.append("text").attr("y", y).style("font-size", "15px").style("font-weight", 700).style("fill", "var(--ink)").text(t);
+        svg.append("text").attr("y", y + 17).style("font-size", "12.5px").style("fill", "var(--ink-2)").text(sub);
+      }
+      // capacità
+      var y1 = 40;
+      title(14, "Capacità nucleare installata nel 2050", "gigawatt elettrici (GWe)");
+      var capSolid = svg.append("rect").attr("y", y1).attr("height", bh).attr("rx", 3).style("fill", "var(--blue-2)");
+      var capHatch = svg.append("rect").attr("y", y1).attr("height", bh).style("fill", "url(#tratti)").style("stroke", "var(--red)").style("stroke-width", 1);
+      var capLab = svg.append("text").attr("y", y1 + bh / 2 + 6).style("font-size", "17px").style("font-weight", 700);
+      // investimenti
+      var y2 = y1 + bh + 70;
+      title(y2 - 26, "Investimenti necessari fino al 2050", "miliardi di euro, in valore attuale");
+      var s1 = svg.append("rect").attr("y", y2).attr("height", bh).attr("rx", 3).style("fill", "var(--blue-2)").attr("x", 0).attr("width", xi(nuovi.base));
+      var s2 = svg.append("rect").attr("y", y2).attr("height", bh).style("fill", "var(--blue-4)").attr("x", xi(nuovi.base)).attr("width", xi(est.base));
+      var s3 = svg.append("rect").attr("y", y2).attr("height", bh).style("fill", "url(#tratti)").style("stroke", "var(--red)").style("stroke-width", 1).attr("x", xi(inv.base));
+      var l1 = svg.append("text").attr("x", 10).attr("y", y2 + bh / 2 + 5).style("font-size", "13px").style("font-weight", 600).style("fill", "#fff")
+        .text(fmt(nuovi.base, 0) + (narrow ? "" : " nuovi reattori"));
+      var l2 = svg.append("text").attr("x", xi(nuovi.base) + xi(est.base) / 2).attr("y", y2 + bh / 2 + 5).attr("text-anchor", "middle").style("font-size", "12.5px").style("font-weight", 600).style("fill", "var(--on-light)").text(fmt(est.base, 0));
+      var invLab = svg.append("text").attr("y", y2 + bh / 2 + 6).style("font-size", "17px").style("font-weight", 700);
+
+      function set(animate) {
+        var d = animate && !R.reduced ? 650 : 0;
+        var t = function (s) { return d ? s.transition().duration(d).ease(R.EASE) : s; };
+        var capEnd = state ? cap.base - capLoss : cap.base;
+        t(capSolid).attr("width", xc(capEnd));
+        t(capHatch).attr("x", xc(capEnd)).attr("width", state ? xc(cap.base) - xc(capEnd) : 0).style("opacity", state ? 1 : 0);
+        var cx = state ? xc(cap.base) : xc(cap.base);
+        capLab.interrupt().style("opacity", 0).attr("x", cx + 10).style("fill", state ? "var(--red)" : "var(--ink)")
+          .text(state ? "−" + fmt(capLoss, 0) + " GWe" : fmt(cap.base, 0) + " GWe");
+        t(capLab).style("opacity", 1);
+        t(s3).attr("width", state ? xi(invExtra) : 0).style("opacity", state ? 1 : 0);
+        var ix = state ? xi(inv.base + invExtra) : xi(inv.base);
+        invLab.interrupt().style("opacity", 0).attr("x", ix + 10).style("fill", state ? "var(--red)" : "var(--ink)")
+          .text(state ? "+" + fmt(invExtra, 0) + " mld" : fmt(inv.base, 0) + " mld");
+        t(invLab).style("opacity", 1);
+        sync();
+      }
+      api = set;
+      if (phase === "pre") {
+        capSolid.attr("width", 0); capHatch.attr("width", 0).style("opacity", 0); s3.attr("width", 0).style("opacity", 0);
+        s1.attr("width", 0); s2.attr("width", 0); l1.style("opacity", 0); l2.style("opacity", 0); capLab.style("opacity", 0); invLab.style("opacity", 0);
+        sync(); return;
+      }
+      if (phase === "play" && !R.reduced) {
+        s1.attr("width", 0); s2.attr("width", 0); l1.style("opacity", 0); l2.style("opacity", 0);
+        capSolid.attr("width", 0);
+        s1.transition().duration(R.DUR).ease(R.EASE).attr("width", xi(nuovi.base));
+        s2.attr("x", 0).transition().duration(R.DUR).ease(R.EASE).attr("x", xi(nuovi.base)).attr("width", xi(est.base));
+        l1.transition().delay(400).duration(300).style("opacity", 1); l2.transition().delay(600).duration(300).style("opacity", 1);
+        set(true);
+        return;
+      }
+      set(false);
+    });
+  }).catch(function (e) { R.fail(document.getElementById("barre"), e); });
+})();
+</script>
+</body>
+</html>

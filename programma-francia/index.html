@@ -3,19 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Il nuovo programma nucleare francese – Radar QN</title>
+<title>Il programma nucleare francese – Radar QN</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
 <link rel="stylesheet" href="../assets/radar.css">
+<link rel="stylesheet" href="../assets/nucleare.css">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="../assets/radar.js"></script>
+<script src="../assets/reattori.js"></script>
 </head>
 <body>
 <main class="radar">
   <header>
     <h1 class="r-title">Francia, sei nuovi reattori Epr2 e altri otto da decidere nel 2030</h1>
-    <p class="r-sub">Il programma dei nuovi reattori Epr2 di EDF, per fase e sito</p>
+    <p class="r-sub">I siti del programma nucleare francese, divisi per fase. Scegli una fase per vederla sulla mappa</p>
   </header>
 
   <div class="r-big" id="big" aria-hidden="true">
@@ -23,75 +25,170 @@
     <span class="r-big__label" id="big-label"></span>
   </div>
 
-  <figure class="r-chart" id="prog">
-    <div class="r-key" id="key" style="margin:0 0 6px"></div>
-  </figure>
+  <div class="n-pills" id="pills" role="group" aria-label="Fase del programma"></div>
+
+  <figure class="r-chart" id="mappa" style="margin-top:12px"></figure>
+  <p class="n-readout" id="readout" aria-live="polite"></p>
+
+  <figure class="r-chart" id="fila" style="margin-top:8px"></figure>
+  <p class="r-note" id="nota">Ogni torre è un reattore. La torre tratteggiata indica la terza fase, il cui numero di reattori non è ancora definito.</p>
 
   <footer class="r-foot">
-    <span>Fonte: EDF e Presidenza della Repubblica, comunicati dell'8 dicembre 2026; Commissione europea</span>
+    <span>Fonte: Edf, comunicati dell'8 e del 10 dicembre 2026; Eliseo, 8 dicembre 2026; Reuters</span>
     <span>Elaborazione Radar – QN</span>
   </footer>
 </main>
 
 <script>
 (function () {
-  var R = Radar;
-  var PH = {
-    1: { fill: "var(--blue-1)", title: "Fase 1", sub: "Decisione finale di investimento EDF", note: "Costo stimato: circa 100 miliardi di euro (72,8 in euro 2020). Messa in servizio dal 2038." },
-    2: { fill: "var(--blue-3)", title: "Fase 2", sub: "Decisione prevista nel 2030", note: "Lavori preparatori dal 2031 sui primi due siti." },
-    3: { fill: "none", title: "Fase 3", sub: "Solo allo studio", note: "Numero di reattori non ancora definito." }
+  var R = Radar, fmt = R.fmt;
+  var FASI = {
+    1: { fill: "var(--blue-1)", name: "Fase 1" },
+    2: { fill: "var(--blue-3)", name: "Fase 2" },
+    3: { fill: "var(--grey-3)", name: "Fase 3" }
   };
+  // posizione dell'etichetta rispetto al marcatore e spostamento del marcatore (px) dove i siti sono vicini
+  var LAB = {
+    "Penly": { side: "l" }, "Gravelines": { side: "l" }, "Bugey": { side: "l" }, "Creys-Mépieu": { side: "r", dx: 24, dy: 16 },
+    "Chinon": { side: "l" }, "Nogent-sur-Seine": { side: "r" }, "Blayais": { side: "l" }, "Belleville": { side: "r" },
+    "Golfech": { side: "r" }, "Tricastin": { side: "r" }
+  };
+  var state = { fase: 0 };
 
-  R.loadCSV("../data/programma-francia.csv").then(function (rows) {
-    var data = rows.map(function (r) { return { ph: +r["Fase"], site: r["Sito"], n: R.num(r["Reattori"]), st: r["Stato"] }; });
-    var n1 = d3.sum(data.filter(function (d) { return d.ph === 1; }), function (d) { return d.n; });
-    var n2 = d3.sum(data.filter(function (d) { return d.ph === 2; }), function (d) { return d.n; });
-    d3.select("#big-num").text(n1 + n2);
-    d3.select("#big-label").text("reattori Epr2 nel programma: " + n1 + " della fase 1, " + n2 + " della fase 2. Per la fase 3 si studiano altri tre siti");
+  Promise.all([R.loadCSV("../data/programma-francia.csv"), d3.json("../data/europa.geojson")]).then(function (res) {
+    var sites = res[0].map(function (r) {
+      return { fase: R.num(r["Fase"]), sito: r["Sito"], reat: r["Reattori"] === "" ? 0 : R.num(r["Reattori"]),
+        stato: r["Stato"], lat: R.num(r["Latitudine"]), lon: R.num(r["Longitudine"]) };
+    });
+    var geo = res[1];
+    var tot = function (f) { return sites.filter(function (s) { return s.fase === f; }).reduce(function (a, s) { return a + s.reat; }, 0); };
+    var n1 = tot(1), n2 = tot(2), nTot = n1 + n2;
 
-    var host = document.getElementById("prog");
+    d3.select("#big-label").text("nuovi reattori Epr2 in programma: " + n1 + " con la decisione di investimento di Edf del 10 dicembre, " + n2 + " da decidere nel 2030");
+    var bigNum = d3.select("#big-num"), f0 = function (v) { return fmt(Math.round(v), 0); };
+    if (R.reduced) bigNum.text(f0(nTot));
+    else { bigNum.text(f0(0)); R.onFirstView(document.getElementById("big"), function () { R.countUp(bigNum, nTot, f0, "play"); }); }
+
+    var TXT = {
+      0: "<b>Quattordici reattori in tre tappe.</b> I primi sei hanno la decisione finale di investimento, gli otto della seconda fase aspettano il 2030 e una terza fase è allo studio.",
+      1: "<b>Penly, Gravelines e Bugey, due reattori ciascuno.</b> Edf stima 72,8 miliardi di euro del 2020, circa cento a valori correnti secondo Reuters. Il primo reattore, a Penly, dovrebbe entrare in servizio nel 2038, poi uno ogni 12-18 mesi. Serve ancora il via libera della Commissione europea sugli aiuti di Stato.",
+      2: "<b>Chinon, Nogent-sur-Seine, Creys-Mépieu e Blayais: otto reattori in quattro coppie.</b> Annunciati da Macron l'8 dicembre, per la decisione finale di investimento Edf prepara il 2030.",
+      3: "<b>Belleville, Golfech e Tricastin sono i siti allo studio.</b> Il numero di reattori non è ancora stato definito."
+    };
+    var pills = d3.select("#pills");
+    var defs = [
+      { f: 0, label: "Tutte" },
+      { f: 1, label: "Fase 1 · " + n1 + " reattori" },
+      { f: 2, label: "Fase 2 · " + n2 + " reattori" },
+      { f: 3, label: "Fase 3 · allo studio" }
+    ];
+    pills.selectAll("button").data(defs).join("button").attr("class", "n-pill").attr("type", "button")
+      .attr("aria-pressed", function (d) { return d.f === 0; })
+      .html(function (d) { return (d.f ? '<i class="sw" style="background:' + FASI[d.f].fill + ';margin-right:7px;vertical-align:-1px"></i>' : "") + d.label; })
+      .on("click", function (e, d) { state.fase = d.f; apply(); });
+    function apply() {
+      pills.selectAll("button").attr("aria-pressed", function (d) { return d.f === state.fase; });
+      d3.selectAll(".site, .row-t").classed("is-dimmed", function (d) { return state.fase !== 0 && d.fase !== state.fase; });
+      d3.select("#readout").html(TXT[state.fase]);
+      R.scheduleHeight();
+    }
+
+    var host = document.getElementById("mappa");
+    var tip = R.tooltip(host);
+    R.dismissOutside(host, function () { tip.hide(); });
+
+    // ---- mappa ----
     R.responsive(host, function (W, phase) {
       var narrow = R.isNarrow(W);
-      var S = narrow ? 26 : 32, GAP = 6, ROW = S + 12, LEFT = narrow ? 134 : 150, HEAD = narrow ? 96 : 60, PGAP = 22;
-      // altezza
-      var y = 0, items = [];
-      [1, 2, 3].forEach(function (p) {
-        items.push({ type: "head", ph: p, y: y }); y += HEAD;
-        data.filter(function (d) { return d.ph === p; }).forEach(function (d) { items.push({ type: "row", d: d, y: y }); y += ROW; });
-        y += PGAP;
-      });
-      var H = y;
-      d3.select("#key").style("display", "none");
+      var H = Math.round(W * (narrow ? 1.0 : 0.8));
+      var proj = d3.geoConicConformal().parallels([44, 49]).rotate([-3, 0]);
+      var box = { type: "MultiPoint", coordinates: [[-5.2, 42.3], [8.4, 51.2], [9.7, 41.3], [2.6, 51.3], [-1.5, 47]] };
+      proj.fitExtent([[narrow ? 36 : 70, 14], [W - (narrow ? 40 : 90), H - 6]], box);
+      var path = d3.geoPath(proj);
+
       d3.select(host).select("svg").remove();
       var svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
-        .attr("aria-label", "Programma nucleare francese: " + n1 + " reattori Epr2 nella fase 1 (Penly, Gravelines, Bugey), " +
-          n2 + " nella fase 2 (Chinon, Nogent-sur-Seine, Blayais, Creys-Malville) con decisione nel 2030, e tre siti allo studio nella fase 3 (Belleville, Golfech, Tricastin).");
-      svg.append("title").text("Nuovi reattori Epr2 in Francia, per fase e sito");
-      var g = svg.append("g");
-      items.forEach(function (it, i) {
-        var a = g.append("g").attr("class", "mark").attr("transform", "translate(0," + it.y + ")");
-        if (it.type === "head") {
-          var P = PH[it.ph];
-          a.append("line").attr("x1", 0).attr("x2", W).attr("y1", 0.5).attr("y2", 0.5).style("stroke", it.ph === 1 ? "var(--ink)" : "var(--rule)");
-          a.append("text").attr("x", 0).attr("y", 22).style("font-size", "15px").style("font-weight", 700).style("fill", "var(--ink)").text(P.title);
-          a.append("text").attr("x", narrow ? 0 : 62).attr("y", narrow ? 40 : 22).style("font-size", "13px").style("fill", "var(--ink-2)").text(P.sub);
-          var nt = a.append("text").attr("x", 0).attr("y", narrow ? 58 : 42).style("font-size", "12px").style("fill", "var(--ink-2)");
-          nt.text(P.note); R.wrap(nt, W, 1.3);
+        .attr("aria-label", "Mappa della Francia con i dieci siti del programma di nuovi reattori Epr2: " +
+          sites.map(function (s) { return s.sito + " (fase " + s.fase + ")"; }).join(", ") + ".");
+      svg.append("title").text("Siti del programma nucleare francese per fase");
+      svg.append("clipPath").attr("id", "cl").append("rect").attr("width", W).attr("height", H);
+      var g = svg.append("g").attr("clip-path", "url(#cl)");
+
+      g.append("g").selectAll("path").data(geo.features.filter(function (f) { return f.properties.code !== "FR"; })).join("path")
+        .attr("d", path).style("fill", "none").style("stroke", "var(--grey-light)").style("stroke-width", 0.6).style("stroke-dasharray", "2 2");
+      var fr = geo.features.filter(function (f) { return f.properties.code === "FR"; })[0];
+      g.append("path").datum(fr).attr("d", path).style("fill", "var(--grey-5)").style("stroke", "var(--bg)").style("stroke-width", 1);
+
+      var wt = narrow ? 14 : 22;
+      var sg = g.append("g");
+      var site = sg.selectAll("g.site").data(sites).join("g").attr("class", "site mark").style("cursor", "pointer");
+      site.each(function (d, i) {
+        var s = d3.select(this), p = proj([d.lon, d.lat]), L = LAB[d.sito] || { side: "r" };
+        var x = p[0] + (L.dx || 0) * (narrow ? 0.7 : 1), y = p[1] + (L.dy || 0) * (narrow ? 0.7 : 1);
+        if (L.dx) s.append("line").attr("x1", p[0]).attr("y1", p[1]).attr("x2", x).attr("y2", y)
+          .style("stroke", "var(--ink-2)").style("stroke-width", 0.75);
+        s.append("circle").attr("cx", p[0]).attr("cy", p[1]).attr("r", 2).style("fill", "var(--ink-2)");
+        var step = wt * 0.62;
+        if (d.fase === 3) {
+          Reattore.tower(s, { x: x, y: y, w: wt, dashed: true, stroke: "var(--grey-2)" });
         } else {
-          var d = it.d, P2 = PH[d.ph];
-          a.append("text").attr("x", 0).attr("y", S / 2 + 5).style("font-size", "13px").style("font-weight", 500).style("fill", "var(--ink)").text(d.site);
-          if (d.n) {
-            for (var k = 0; k < d.n; k++)
-              a.append("rect").attr("x", LEFT + k * (S + GAP)).attr("y", 0).attr("width", S).attr("height", S).attr("rx", 3)
-                .style("fill", P2.fill);
-          } else {
-            a.append("rect").attr("x", LEFT).attr("y", 0).attr("width", S).attr("height", S).attr("rx", 3)
-              .style("fill", "none").style("stroke", "var(--grey)").style("stroke-width", 1.2).style("stroke-dasharray", "3 3");
-          }
+          Reattore.tower(s, { x: x - step / 2, y: y, w: wt, fill: FASI[d.fase].fill, delay: (i * 0.7) % 3 });
+          Reattore.tower(s, { x: x + step / 2, y: y, w: wt, fill: FASI[d.fase].fill, delay: (i * 0.7 + 1.3) % 3 });
         }
+        var half = (d.fase === 3 ? wt / 2 : wt / 2 + step / 2) + 4;
+        var t = s.append("text").attr("x", L.side === "l" ? x - half : x + half).attr("y", y - wt * 0.3)
+          .attr("text-anchor", L.side === "l" ? "end" : "start")
+          .style("font-size", narrow ? "11px" : "12.5px").style("font-weight", d.fase === 1 ? 700 : 600)
+          .style("paint-order", "stroke").style("stroke", "var(--grey-5)").style("stroke-width", 3).style("stroke-linejoin", "round")
+          .style("fill", "var(--ink)").text(d.sito);
+        s.append("rect").attr("x", x - wt).attr("y", y - wt * 1.15).attr("width", wt * 2).attr("height", wt * 1.3).attr("class", "hit");
       });
+      R.enter(site, phase, function (s) { s.style("opacity", 0); },
+        function (s) { s.transition().duration(R.DUR).delay(function (d, i) { return 150 + i * 90; }).style("opacity", 1).on("end", function () { this.style.opacity = ""; }); });
+      if (phase === "static") site.style("opacity", null);
+
+      function show(e, d) {
+        var p = d3.pointer(e, host);
+        tip.show(R.tipHTML({
+          title: d.sito,
+          value: d.reat ? d.reat + " reattori Epr2" : "Sito allo studio",
+          rows: [["Fase", String(d.fase)], ["Stato", d.stato]]
+        }), p[0], p[1]);
+      }
+      site.on("pointerenter", show).on("pointermove", show)
+        .on("pointerleave", function (e) { if (e.pointerType === "mouse") tip.hide(); })
+        .on("pointerdown", function (e, d) { if (e.pointerType !== "mouse") show(e, d); });
+      apply();
     });
-  }).catch(function (e) { R.fail(document.getElementById("prog"), e); });
+
+    // ---- fila dei reattori ----
+    var hostRow = document.getElementById("fila");
+    var items = [];
+    sites.forEach(function (s) { for (var i = 0; i < s.reat; i++) items.push({ fase: s.fase, ghost: false }); });
+    items.push({ fase: 3, ghost: true });
+    R.responsive(hostRow, function (W, phase) {
+      var narrow = R.isNarrow(W);
+      var tw = narrow ? 24 : 34, gap = narrow ? 6 : 8, perRow = narrow ? 8 : 15;
+      var rowsN = Math.ceil(items.length / perRow), rowH = tw * 1.1 + (narrow ? 12 : 16);
+      var H = rowsN * rowH + 6;
+      d3.select(hostRow).select("svg").remove();
+      var svg = d3.select(hostRow).append("svg").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Quattordici reattori: " + n1 + " della fase 1 e " + n2 + " della fase 2, più un'ultima torre tratteggiata per la fase 3");
+      var rowW = Math.min(perRow, items.length) * (tw + gap) - gap, x0 = Math.max(tw / 2, (W - rowW) / 2 + tw / 2);
+      var t = svg.selectAll("g.row-t").data(items).join("g").attr("class", "row-t mark");
+      t.each(function (d, i) {
+        var r = Math.floor(i / perRow), c = i % perRow, s = d3.select(this);
+        var x = x0 + c * (tw + gap), y = 14 + r * rowH + tw * 1.1;
+        if (d.ghost) Reattore.tower(s, { x: x, y: y, w: tw, dashed: true, stroke: "var(--grey-2)" });
+        else Reattore.tower(s, { x: x, y: y, w: tw, fill: FASI[d.fase].fill, delay: (i * 0.45) % 3 });
+      });
+      R.enter(t, phase, function (s) { s.style("opacity", 0); },
+        function (s) { s.transition().duration(R.DUR).delay(function (d, i) { return i * 60; }).style("opacity", 1).on("end", function () { this.style.opacity = ""; }); });
+      if (phase === "static") t.style("opacity", null);
+      apply();
+    });
+    apply();
+  }).catch(function (e) { R.fail(document.getElementById("mappa"), e); });
 })();
 </script>
 </body>

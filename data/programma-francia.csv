@@ -1,11 +1,11 @@
-Fase;Sito;Reattori;Stato
-1;Penly;2;Decisione finale EDF
-1;Gravelines;2;Decisione finale EDF
-1;Bugey;2;Decisione finale EDF
-2;Chinon;2;Decisione prevista nel 2030
-2;Nogent-sur-Seine;2;Decisione prevista nel 2030
-2;Blayais;2;Decisione prevista nel 2030
-2;Creys-Malville;2;Decisione prevista nel 2030
-3;Belleville;;Solo allo studio
-3;Golfech;;Solo allo studio
-3;Tricastin;;Solo allo studio
+Fase;Sito;Reattori;Stato;Latitudine;Longitudine
+1;Penly;2;Decisione finale di investimento Edf;49,98;1,21
+1;Gravelines;2;Decisione finale di investimento Edf;51,01;2,13
+1;Bugey;2;Decisione finale di investimento Edf;45,80;5,27
+2;Chinon;2;Decisione prevista nel 2030;47,23;0,17
+2;Nogent-sur-Seine;2;Decisione prevista nel 2030;48,51;3,52
+2;Creys-Mépieu;2;Decisione prevista nel 2030;45,75;5,47
+2;Blayais;2;Decisione prevista nel 2030;45,26;-0,69
+3;Belleville;;Solo allo studio;47,51;2,88
+3;Golfech;;Solo allo studio;44,11;0,85
+3;Tricastin;;Solo allo studio;44,33;4,73

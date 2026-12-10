@@ -3,19 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>L'Europa divisa dal nucleare – Radar QN</title>
+<title>Quota di elettricità nucleare nell'Ue – Radar QN</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
 <link rel="stylesheet" href="../assets/radar.css">
+<link rel="stylesheet" href="../assets/nucleare.css">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="../assets/radar.js"></script>
+<script src="../assets/reattori.js"></script>
 </head>
 <body>
 <main class="radar">
   <header>
     <h1 class="r-title">Francia e Slovacchia sopra il 50%, la Germania a zero</h1>
-    <p class="r-sub">Quota di elettricità prodotta dal nucleare sul totale della produzione lorda, 2025, Paesi Ue</p>
+    <p class="r-sub">Quota di elettricità prodotta dal nucleare, 2025, Paesi Ue. Tocca un Paese per i dettagli</p>
   </header>
 
   <div class="r-big" id="big" aria-hidden="true">
@@ -24,11 +26,11 @@
   </div>
 
   <figure class="r-chart" id="mappa">
-    <div class="r-key" id="key" style="margin:0 0 6px"></div>
+    <div class="r-key" id="key" style="margin:0 0 10px"></div>
   </figure>
 
   <footer class="r-foot">
-    <span>Fonte: Eurostat, dataset nrg_bal_peh (produzione lorda di elettricità, dati 2025)</span>
+    <span>Fonte: Eurostat, dataset nrg_bal_peh (produzione lorda di elettricità, 2025); Euratom Supply Agency (reattori)</span>
     <span>Elaborazione Radar – QN</span>
   </footer>
 </main>
@@ -45,130 +47,106 @@
   ];
   function binOf(v) { return BINS.filter(function (b) { return b.test(v); })[0]; }
 
-  Promise.all([R.loadCSV("../data/nucleare-quota-2025.csv"), d3.json("../data/europa.geojson")]).then(function (res) {
+  // posizione approssimata dei Paesi (colonna, riga) su una griglia 8 x 7
+  var GRID = {
+    SE: [4, 0], FI: [5, 0], DK: [3, 1], EE: [5, 1], IE: [0, 2], NL: [2, 2], DE: [3, 2], PL: [4, 2], LV: [5, 2],
+    BE: [2, 3], LU: [3, 3], CZ: [4, 3], LT: [5, 3], FR: [2, 4], AT: [3, 4], SK: [4, 4], HU: [5, 4], RO: [6, 4],
+    PT: [1, 5], ES: [2, 5], IT: [3, 5], SI: [4, 5], HR: [5, 5], BG: [6, 5], MT: [3, 6], GR: [5, 6], CY: [7, 6]
+  };
+  var COLS = 8, ROWS = 7;
+
+  R.loadCSV("../data/paesi-ue.csv").then(function (data) {
     var rows = {}, tot = 0, nuc = 0, nPaesi = 0;
-    res[0].forEach(function (r) {
-      var o = { code: r["codice"], name: r["Paese"], tot: R.num(r["Produzione lorda totale 2025 (GWh)"]),
-        nuc: R.num(r["Produzione nucleare 2025 (GWh)"]), q: R.num(r["Quota nucleare 2025 (%)"]), q24: R.num(r["Quota nucleare 2024 (%)"]) };
+    data.forEach(function (r) {
+      var o = {
+        code: r["codice"], name: r["Paese"],
+        tot: R.num(r["Produzione lorda totale 2025 (GWh)"]), nuc: R.num(r["Produzione nucleare 2025 (GWh)"]),
+        q: R.num(r["Quota nucleare 2025 (%)"]), reat: R.num(r["Reattori in funzione (fine 2025)"]),
+        mwe: R.num(r["Potenza netta in funzione (MWe)"])
+      };
       rows[o.code] = o; tot += o.tot; nuc += o.nuc; if (o.nuc > 0) nPaesi++;
     });
-    var share = 100 * nuc / tot;
-    var geo = res[1];
+    var share = 100 * nuc / tot, nTot = Object.keys(rows).length;
+    var codes = Object.keys(GRID).filter(function (c) { return rows[c]; });
 
-    d3.select("#big-label").text("dell'elettricità prodotta nell'Ue viene dal nucleare; reattori attivi in " + nPaesi + " Paesi su " + Object.keys(rows).length);
+    d3.select("#big-label").text("dell'elettricità prodotta nell'Ue viene dal nucleare, con reattori attivi in " + nPaesi + " Paesi su " + nTot);
     var bigNum = d3.select("#big-num"), f0 = function (v) { return fmt(v, 0) + "%"; };
     if (R.reduced) bigNum.text(f0(share));
     else { bigNum.text(f0(0)); R.onFirstView(document.getElementById("big"), function () { R.countUp(bigNum, share, f0, "play"); }); }
 
-    // etichette: [dx, dy] in px rispetto al centroide; leader = linea di richiamo
-    var LAB = {
-      FR: [0, 0], ES: [0, 0], SE: [0, 0], FI: [0, 0], DE: [0, 0],
-      NL: [-42, -24, 1, "end"], BE: [-36, -3, 1, "end"], CZ: [52, -52, 1, "start"], SK: [58, -22, 1, "start"],
-      HU: [0, 48, 1, "middle"], SI: [-26, 30, 1, "end"], RO: [6, 0], BG: [4, 2]
-    };
-    var MAJOR = { FR: 1, ES: 1, SE: 1, FI: 1, DE: 1 };
+    d3.select("#key").html(BINS.map(function (b) {
+      return '<span><i class="sw" style="background:' + b.fill + '"></i>' + b.label + '</span>';
+    }).join("") + '<span class="n-leg"><i class="n-ring"></i>Germania: ultimi reattori spenti ad aprile 2023</span>');
 
     var host = document.getElementById("mappa");
     var tip = R.tooltip(host);
-    var sel = null;
-    R.dismissOutside(host, function () { tip.hide(); sel = null; d3.selectAll(".mark").classed("is-dimmed", false); });
+    R.dismissOutside(host, function () { tip.hide(); d3.selectAll(".tile").classed("is-dimmed", false); });
 
     R.responsive(host, function (W, phase) {
       var narrow = R.isNarrow(W);
-      var H = Math.round(W * (narrow ? 0.98 : 0.86));
-      d3.select("#key").html(BINS.map(function (b) {
-        return '<span><i class="sw" style="background:' + b.fill + '"></i>' + b.label + '</span>';
-      }).join("")).style("display", null);
-
-      var proj = d3.geoAzimuthalEqualArea().rotate([-12, -52, 0]);
-      var box = { type: "MultiPoint", coordinates: [[-9.6, 37], [-9, 43.5], [-5, 36], [24, 70.2], [31, 66], [28.5, 35.3], [26, 41], [29, 46], [24, 35.5]] };
-      proj.fitExtent([[0, 4], [W, H - 4]], box);
-      var path = d3.geoPath(proj);
+      var gap = narrow ? 3 : 5;
+      var s = (W - gap * (COLS - 1)) / COLS;
+      var th = narrow ? s * 1.3 : s * 0.98;
+      var H = ROWS * th + (ROWS - 1) * gap;
 
       d3.select(host).select("svg").remove();
       var svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
-        .attr("aria-label", "Mappa dell'Europa: quota di elettricità prodotta dal nucleare nel 2025. " +
-          Object.keys(rows).filter(function (k) { return rows[k].nuc > 0; }).sort(function (a, b) { return rows[b].q - rows[a].q; })
+        .attr("aria-label", "Quota di elettricità prodotta dal nucleare nei Paesi Ue nel 2025: " +
+          codes.filter(function (k) { return rows[k].nuc > 0; }).sort(function (a, b) { return rows[b].q - rows[a].q; })
             .map(function (k) { return rows[k].name + " " + fmt(rows[k].q, 0) + "%"; }).join(", ") +
-          ". Negli altri Paesi Ue non ci sono reattori in funzione.");
+          ". Negli altri Paesi non ci sono reattori in funzione.");
       svg.append("title").text("Quota nucleare nella produzione di elettricità, Paesi Ue, 2025");
-      svg.append("clipPath").attr("id", "cl").append("rect").attr("width", W).attr("height", H);
-      var g = svg.append("g").attr("clip-path", "url(#cl)");
 
-      // Paesi non Ue: solo contesto
-      g.append("g").selectAll("path").data(geo.features.filter(function (f) { return !f.properties.eu; })).join("path")
-        .attr("d", path).style("fill", "var(--bg)").style("stroke", "var(--grey-light)").style("stroke-width", 0.6).style("stroke-dasharray", "2 2");
+      var tiles = svg.selectAll("g.tile").data(codes).join("g")
+        .attr("class", function (c) { return "tile b" + binOf(rows[c].q).id; })
+        .attr("transform", function (c) { return "translate(" + (GRID[c][0] * (s + gap)) + "," + (GRID[c][1] * (th + gap)) + ")"; });
 
-      var eu = geo.features.filter(function (f) { return f.properties.eu; });
-      var shapes = g.append("g").selectAll("path").data(eu).join("path").attr("class", "mark")
-        .attr("d", path)
-        .style("fill", function (f) { return binOf(rows[f.properties.code].q).fill; })
-        .style("stroke", "var(--bg)").style("stroke-width", 0.8).style("cursor", "pointer");
-      R.enter(shapes, phase, function (s) { s.style("opacity", 0); },
-        function (s) { s.transition().duration(R.DUR).style("opacity", 1); });
-      if (phase === "static" || phase === "play") shapes.style("opacity", 1);
+      tiles.append("rect").attr("width", s).attr("height", th).attr("rx", narrow ? 4 : 6)
+        .style("fill", function (c) { return binOf(rows[c].q).fill; })
+        .style("stroke", function (c) { return c === "DE" ? "var(--red)" : "none"; })
+        .style("stroke-width", 2);
 
-      // Germania: contorno rosso (unico colore che parla)
-      var de = eu.filter(function (f) { return f.properties.code === "DE"; })[0];
-      g.append("path").datum(de).attr("d", path).style("fill", "none").style("stroke", "var(--red)").style("stroke-width", 2).style("pointer-events", "none");
-
-      // etichette
-      var lab = g.append("g").style("pointer-events", "none");
-      eu.forEach(function (f) {
-        var c = f.properties.code, r = rows[c];
-        if (!(c in LAB)) return;
-        if (narrow && !MAJOR[c]) return;
-        var m = LAB[c], pc = path.centroid(f);
-        if (c === "FR") pc = proj([2.4, 46.6]);
-        if (c === "ES") pc = proj([-3.6, 40.0]);
-        if (c === "SE") pc = proj([15.5, 62.2]);
-        if (c === "FI") pc = proj([26.5, 63.2]);
-        if (c === "DE") pc = proj([10.3, 51.1]);
-        var x = pc[0] + m[0], y = pc[1] + m[1];
-        if (m[2]) lab.append("line").attr("x1", pc[0]).attr("y1", pc[1]).attr("x2", x).attr("y2", y)
-          .style("stroke", "var(--ink-2)").style("stroke-width", 0.75);
-        var dark = binOf(r.q).id >= 3 && !m[2];
-        var t = lab.append("text").attr("x", x).attr("y", y).attr("text-anchor", m[3] || "middle")
-          .style("font-size", narrow ? "11px" : "12px").style("font-weight", 600)
-          .style("fill", dark && c !== "DE" ? "var(--on-dark)" : "var(--ink)");
-        if (m[2] || c === "DE") t.style("paint-order", "stroke").style("stroke", "var(--bg)").style("stroke-width", 3).style("stroke-linejoin", "round");
-        var val = c === "DE" ? "0%" : fmt(r.q, 0) + "%";
-        if (m[2]) t.text(r.name + " " + val);
-        else {
-          t.append("tspan").text(val);
-          if (!narrow) t.append("tspan").attr("x", x).attr("dy", "1.15em").style("font-weight", 400).style("font-size", "10.5px").text(r.name);
+      tiles.each(function (c) {
+        var r = rows[c], g = d3.select(this);
+        var label = narrow ? c : r.name;
+        if (r.nuc === 0 && c !== "DE") {
+          g.append("text").attr("x", s / 2).attr("y", th / 2 + 4).attr("text-anchor", "middle")
+            .style("font-size", narrow ? "10px" : "11.5px").style("font-weight", 500).style("opacity", 0.85).text(label);
+          return;
         }
+        var tw = narrow ? 13 : Math.min(30, s * 0.34);
+        var base = narrow ? 28 : th - 36;
+        Reattore.tower(g, c === "DE" ? { x: s / 2, y: base, w: tw, dashed: true, stroke: "var(--red)" }
+          : { x: s / 2, y: base, w: tw, fill: "var(--tile-ink)", ink: "var(--tile-ink)", delay: (GRID[c][0] * 0.37 + GRID[c][1] * 0.21) % 3 });
+        g.append("text").attr("x", s / 2).attr("y", narrow ? th - 15 : th - 21).attr("text-anchor", "middle")
+          .style("font-size", narrow ? "9.5px" : "11.5px").style("font-weight", 600).text(label);
+        g.append("text").attr("x", s / 2).attr("y", narrow ? th - 4 : th - 6).attr("text-anchor", "middle")
+          .style("font-size", narrow ? "10.5px" : "14px").style("font-weight", 700)
+          .text(c === "DE" ? "0%" : fmt(r.q, 0) + "%");
       });
 
-      // annotazione Germania
-      var an = g.append("g").attr("class", "anno");
-      var dp = proj([9.0, 53.6]);
-      var ax = narrow ? 4 : 40, ay = narrow ? 30 : Math.max(20, dp[1] - 150);
-      var tx = an.append("text").attr("x", ax).attr("y", ay).style("font-size", "13px");
-      tx.append("tspan").attr("class", "em").style("fill", "var(--red)").text("Germania");
-      tx.append("tspan").attr("x", ax).attr("dy", "1.35em").text("ultimi reattori spenti");
-      tx.append("tspan").attr("x", ax).attr("dy", "1.35em").text("ad aprile 2023");
-      var sx = narrow ? ax + 118 : ax + 135, sy = narrow ? ay + 24 : ay + 22;
-      an.append("path").attr("d", "M" + sx + "," + sy + "L" + dp[0] + "," + dp[1]).style("fill", "none").style("stroke", "var(--red)").style("stroke-width", 0.75);
-      an.append("circle").attr("cx", dp[0]).attr("cy", dp[1]).attr("r", 2.5).style("fill", "var(--red)");
+      R.enter(tiles, phase, function (t) { t.style("opacity", 0); },
+        function (t) { t.transition().duration(R.DUR).delay(function (c, i) { return i * 22; }).style("opacity", 1).on("end", function () { this.style.opacity = ""; }); });
+      if (phase === "static") tiles.style("opacity", null);
 
-      // interazione
-      function show(e, f) {
-        var r = rows[f.properties.code], b = binOf(r.q);
-        var p = d3.pointer(e, host);
-        shapes.classed("is-dimmed", function (d) { return d !== f; });
-        tip.show(
-          '<p class="r-tip__t">' + r.name + '</p>' +
-          '<div class="r-tip__v">' + (r.nuc === 0 ? "Nessun nucleare" : fmt(r.q, 1) + '%<small> dell\'elettricità</small>') + '</div>' +
-          '<div class="r-tip__rows"><div class="r-tip__row"><span>Nucleare</span><b>' + fmt(r.nuc / 1000, 1) + ' TWh</b></div>' +
-          '<div class="r-tip__row"><span>Quota nel 2024</span><b>' + fmt(r.q24, 1) + '%</b></div>' +
-          '<div class="r-tip__row"><span>Produzione lorda totale</span><b>' + fmt(r.tot / 1000, 1) + ' TWh</b></div></div>' +
-          (r.code === "DE" ? '<div class="r-tip__note">Ultimi tre reattori chiusi ad aprile 2023.</div>' : ""), p[0], p[1]);
+      function show(e, c) {
+        var r = rows[c], p = d3.pointer(e, host);
+        tiles.classed("is-dimmed", function (d) { return d !== c; });
+        tip.show(R.tipHTML({
+          title: r.name,
+          value: r.nuc === 0 ? "Nessun nucleare" : fmt(r.q, 1) + "%",
+          unit: r.nuc === 0 ? "" : "dell'elettricità",
+          rows: r.nuc === 0 ? [["Produzione lorda totale", fmt(r.tot / 1000, 1) + " TWh"]] : [
+            ["Nucleare", fmt(r.nuc / 1000, 1) + " TWh"],
+            ["Produzione lorda totale", fmt(r.tot / 1000, 1) + " TWh"],
+            ["Reattori in funzione", fmt(r.reat, 0)]
+          ],
+          note: c === "DE" ? "Gli ultimi reattori sono stati spenti ad aprile 2023." : ""
+        }), p[0], p[1]);
       }
-      shapes.on("pointerenter", show).on("pointermove", function (e, f) { show(e, f); })
-        .on("pointerleave", function (e) { if (e.pointerType === "mouse") { tip.hide(); shapes.classed("is-dimmed", false); } })
-        .on("pointerdown", function (e, f) { if (e.pointerType !== "mouse") show(e, f); });
-      g.append("rect").attr("width", 0).attr("height", 0);
+      tiles.on("pointerenter", function (e, c) { show(e, c); }).on("pointermove", function (e, c) { show(e, c); })
+        .on("pointerleave", function (e) { if (e.pointerType === "mouse") { tip.hide(); tiles.classed("is-dimmed", false); } })
+        .on("pointerdown", function (e, c) { if (e.pointerType !== "mouse") show(e, c); });
     });
   }).catch(function (e) { R.fail(document.getElementById("mappa"), e); });
 })();
